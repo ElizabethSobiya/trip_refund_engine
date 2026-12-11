@@ -1,0 +1,20 @@
+# The data pack is confidential, so this tool stays on the machine it runs on.
+
+[server]
+# Bind to loopback only. Without this Streamlit serves on every interface and
+# prints a LAN and an external URL, which would put customer records on the
+# office network.
+address = "localhost"
+headless = true
+
+[browser]
+# No telemetry from a tool that handles customer data.
+gatherUsageStats = false
+
+[theme]
+base = "light"
+
+[client]
+# Show errors in the page rather than only in the terminal, so an agent can
+# report what went wrong.
+showErrorDetails = true
