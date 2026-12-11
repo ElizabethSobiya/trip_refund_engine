@@ -1,0 +1,13 @@
+# The PYT data pack is confidential and is deliberately not tracked.
+# Drop the eight files from PYT_FDE_data_pack.zip into data/ to run this.
+data/*
+!data/README.md
+
+# Derived from the confidential pack, so equally not for publication.
+results/
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

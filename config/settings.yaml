@@ -1,0 +1,60 @@
+# Assumption switches for the refund engine.
+# Every value here changes a number the customer sees, so each one is
+# documented in ASSUMPTIONS.md with the ID shown in the comment.
+
+version: 1
+
+# A-01  Percentage supplier charges are taken on the component's sell price
+#       (what the customer paid us), not on our supplier cost.
+#       Verified against worked example 3: Patong 50% of 30,370 = 15,185.
+charge_basis: sell_price            # sell_price | supplier_cost
+
+# A-02  A supplier can never charge the customer more than the customer paid
+#       for that component.
+cap_charge_at_sell_price: true
+
+# A-03  Fee slab application. `flat` puts one rate on the whole cancelled
+#       value (matches all five worked examples). `banded` charges each slab
+#       on the portion of value inside it.
+fee_slab_mode: flat                 # flat | banded
+
+# A-04  The PYT fee may not exceed (cancelled value - supplier charges), so
+#       our own fee can never push a customer into owing us money.
+#       Deliberate deviation from worked example 4 (which shows -694).
+cap_fee_at_refundable: true
+
+# A-05  Credit note validity, in months from the processing time.
+credit_note_validity_months: 12
+
+# A-06  Flag NEAR_BOUNDARY when the request sits within this many hours of a
+#       policy window edge, so an agent can sanity-check the clock.
+near_boundary_hours: 2
+
+# A-07  When a charge cannot be determined we settle on the worst case for the
+#       customer (charge = 100% of sell price) and report the full range.
+#       Never quote these; status is NEEDS_REVIEW.
+unknown_charge_settlement: conservative   # conservative | optimistic
+
+# A-08  Earlier cancellations on the same booking are assumed to have been
+#       paid out as cash refunds (the default option an agent offers).
+prior_refund_option: cash           # cash | credit
+
+# A-09  Visa and insurance are assumed submitted/issued because every booking
+#       is weeks old by the time the request arrives.
+assume_visa_submitted: true
+assume_insurance_issued: true
+
+# A-10  Treat visa/insurance as consumed once the departure date has passed.
+visa_insurance_used_after_departure: true
+
+# A-11  Phrases in a cancellation reason that suggest the visa was never
+#       actually submitted. Sets the visa charge to None instead of 100%.
+visa_not_submitted_phrases:
+  - appointment delayed
+  - appointment not
+  - appointment postponed
+  - visa not submitted
+  - visa application not
+  - awaiting appointment
+  - slot not available
+  - appointment cancelled

@@ -1,0 +1,618 @@
+# Supplier cancellation policy registry.
+#
+# Every window carries the exact clause it was derived from, copied verbatim
+# from data/supplier_policies.md. Nothing here is invented: where the supplier
+# text does not state a number, charge_type is UNKNOWN and confidence is VAGUE
+# or MISSING, and the engine returns None rather than guessing.
+#
+# Window conventions (see engine/evaluator.py:window_matches)
+#   basis            how "before" is measured for this supplier
+#                    HOURS            - whole/fractional hours between request and service
+#                    CALENDAR_DAYS    - whole calendar days, counted in the service city
+#                    ANYTIME          - no time test, always matches
+#                    BEFORE_DEPARTURE - matches any component not yet departed
+#   min_before + min_inclusive: true   -> "X or more days/hours before"  (the free side)
+#   max_before + max_inclusive: false  -> "less than X before"           (the charged side)
+#   omitted bound    unbounded on that side
+#   unit             COMPONENT (once per booked item) or PASSENGER (times travellers)
+#
+# Defaults applied by engine/models.py when a key is omitted:
+#   min_before: null  max_before: null  min_inclusive: true  max_inclusive: false
+#   value: "0"  currency: null  unit: COMPONENT
+
+version: "2026-11"
+
+policies:
+
+  # ---------------------------------------------------------------- hotels ---
+
+  - supplier_id: SUP-101
+    name: Chao Phraya Riverside Hotel, Bangkok
+    type: hotel
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation until 3 days before check-in. Cancellations made within
+      3 days of check-in are charged 100% of the booking value.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "3"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation until 3 days before check-in.
+      - basis: CALENDAR_DAYS
+        max_before: "3"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Cancellations made within 3 days of check-in are charged 100% of the booking value.
+
+  - supplier_id: SUP-102
+    name: Patong Sands Resort, Phuket
+    type: hotel
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: >-
+      Cancellations more than 7 days prior to arrival: no charge.
+      Cancellations between 7 and 3 days prior to arrival: 50% of the booking value.
+      Cancellations less than 3 days prior to arrival, or no-show: 100% of the booking value.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "7"
+        min_inclusive: false
+        charge_type: NONE
+        source_clause: "Cancellations more than 7 days prior to arrival: no charge."
+      - basis: CALENDAR_DAYS
+        min_before: "3"
+        min_inclusive: true
+        max_before: "7"
+        max_inclusive: true
+        charge_type: PERCENT
+        value: "50"
+        source_clause: "Cancellations between 7 and 3 days prior to arrival: 50% of the booking value."
+      - basis: CALENDAR_DAYS
+        max_before: "3"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: "Cancellations less than 3 days prior to arrival, or no-show: 100% of the booking value."
+
+  - supplier_id: SUP-103
+    name: Ao Nang Cliffside Villas, Krabi
+    type: hotel
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: >-
+      No charge if cancelled 10 or more days before arrival. Cancellations 5 to 9
+      days before arrival: 50% of the booking value. Less than 5 days before arrival: 100%.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "10"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: No charge if cancelled 10 or more days before arrival.
+      - basis: CALENDAR_DAYS
+        min_before: "5"
+        min_inclusive: true
+        max_before: "9"
+        max_inclusive: true
+        charge_type: PERCENT
+        value: "50"
+        source_clause: "Cancellations 5 to 9 days before arrival: 50% of the booking value."
+      - basis: CALENDAR_DAYS
+        max_before: "5"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: "Less than 5 days before arrival: 100%."
+
+  - supplier_id: SUP-104
+    name: Marina Bayfront Hotel, Singapore
+    type: hotel
+    contract_currency: SGD
+    confidence: CLEAR
+    source_text: >-
+      Bookings can be cancelled free of charge up to 72 hours before check-in
+      (check-in time 15:00 local). Thereafter the full stay is non-refundable.
+    windows:
+      - basis: HOURS
+        min_before: "72"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Bookings can be cancelled free of charge up to 72 hours before check-in (check-in time 15:00 local).
+      - basis: HOURS
+        max_before: "72"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Thereafter the full stay is non-refundable.
+
+  - supplier_id: SUP-105
+    name: Orchard Boutique Stays, Singapore
+    type: hotel
+    contract_currency: SGD
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation up to 7 days before the travel date. After that, 100% of
+      the booking amount will be charged.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "7"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation up to 7 days before the travel date.
+      - basis: CALENDAR_DAYS
+        max_before: "7"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: After that, 100% of the booking amount will be charged.
+
+  - supplier_id: SUP-106
+    name: Ubud Jungle Retreat, Bali
+    type: hotel
+    contract_currency: USD
+    confidence: CLEAR
+    source_text: >-
+      Non-refundable rate. No refunds for cancellations, modifications or no-shows.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Non-refundable rate. No refunds for cancellations, modifications or no-shows.
+
+  - supplier_id: SUP-107
+    name: Seminyak Shore Hotel, Bali
+    type: hotel
+    contract_currency: USD
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation up to 5 days before check-in. Cancellations within 5 days
+      of check-in are charged 100%.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "5"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation up to 5 days before check-in.
+      - basis: CALENDAR_DAYS
+        max_before: "5"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Cancellations within 5 days of check-in are charged 100%.
+
+  - supplier_id: SUP-108
+    name: Hotel Rive Gauche, Paris
+    type: hotel
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation until 14 days before arrival. From 13 to 7 days before
+      arrival: 30% of the total stay. Less than 7 days before arrival: 100% of the total stay.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "14"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation until 14 days before arrival.
+      - basis: CALENDAR_DAYS
+        min_before: "7"
+        min_inclusive: true
+        max_before: "13"
+        max_inclusive: true
+        charge_type: PERCENT
+        value: "30"
+        source_clause: "From 13 to 7 days before arrival: 30% of the total stay."
+      - basis: CALENDAR_DAYS
+        max_before: "7"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: "Less than 7 days before arrival: 100% of the total stay."
+
+  - supplier_id: SUP-109
+    name: Alpine Lodge Interlaken
+    type: hotel
+    contract_currency: EUR
+    confidence: VAGUE
+    source_text: Cancellation charges apply within 7 days of arrival.
+    windows:
+      # The clause states a boundary but never a rate. Outside 7 days we can
+      # safely read "no charge applies"; inside 7 days the amount is unknown.
+      - basis: CALENDAR_DAYS
+        min_before: "7"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Cancellation charges apply within 7 days of arrival.
+      - basis: CALENDAR_DAYS
+        max_before: "7"
+        max_inclusive: false
+        charge_type: UNKNOWN
+        source_clause: Cancellation charges apply within 7 days of arrival.
+
+  - supplier_id: SUP-110
+    name: Canal House Inn, Amsterdam
+    type: hotel
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation until 2 days before check-in. After that, 100% of the stay is charged.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "2"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation until 2 days before check-in.
+      - basis: CALENDAR_DAYS
+        max_before: "2"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: After that, 100% of the stay is charged.
+
+  # ------------------------------------------------------------ activities ---
+
+  - supplier_id: SUP-201
+    name: Phi Phi Island Speedboat Tour
+    type: activity
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: >-
+      Full refund if cancelled at least 24 hours before the tour start time.
+      No refund for cancellations within 24 hours of the start time.
+    windows:
+      - basis: HOURS
+        min_before: "24"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Full refund if cancelled at least 24 hours before the tour start time.
+      - basis: HOURS
+        max_before: "24"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: No refund for cancellations within 24 hours of the start time.
+
+  - supplier_id: SUP-202
+    name: Bangkok Street Food Night Walk
+    type: activity
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: Non-refundable once booked.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Non-refundable once booked.
+
+  - supplier_id: SUP-203
+    name: Universal Studios Singapore
+    type: activity
+    contract_currency: SGD
+    confidence: CLEAR
+    assumed_issued: true
+    source_text: Tickets are non-refundable and non-exchangeable once issued.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Tickets are non-refundable and non-exchangeable once issued.
+
+  - supplier_id: SUP-204
+    name: Night Safari Singapore
+    type: activity
+    contract_currency: SGD
+    confidence: CLEAR
+    source_text: Free cancellation up to 48 hours before the visit. No refund within 48 hours.
+    windows:
+      - basis: HOURS
+        min_before: "48"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation up to 48 hours before the visit.
+      - basis: HOURS
+        max_before: "48"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: No refund within 48 hours.
+
+  - supplier_id: SUP-205
+    name: Mount Batur Sunrise Trek, Bali
+    type: activity
+    contract_currency: USD
+    confidence: CLEAR
+    source_text: >-
+      Cancel 2 or more days before the trek for a full refund. Cancellations
+      within 2 days receive a 50% refund.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "2"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Cancel 2 or more days before the trek for a full refund.
+      - basis: CALENDAR_DAYS
+        max_before: "2"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "50"
+        source_clause: Cancellations within 2 days receive a 50% refund.
+
+  - supplier_id: SUP-206
+    name: Eiffel Tower Summit Access
+    type: activity
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: Non-refundable.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Non-refundable.
+
+  - supplier_id: SUP-207
+    name: Jungfraujoch Top of Europe Excursion
+    type: activity
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation until 24 hours before departure of the excursion.
+      Afterwards 100% is charged.
+    windows:
+      - basis: HOURS
+        min_before: "24"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation until 24 hours before departure of the excursion.
+      - basis: HOURS
+        max_before: "24"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Afterwards 100% is charged.
+
+  - supplier_id: SUP-299
+    name: Krabi Kayak Adventures
+    type: activity
+    contract_currency: THB
+    confidence: MISSING
+    source_text: ""
+    windows:
+      # No policy was ever received from this supplier. We do not guess.
+      - basis: ANYTIME
+        charge_type: UNKNOWN
+        source_clause: No cancellation policy on file for SUP-299.
+
+  # ------------------------------------------------------------- transfers ---
+
+  - supplier_id: SUP-301
+    name: Siam Smooth Transfers
+    type: transfer
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation up to 24 hours before pickup. Cancellations within 24
+      hours of pickup: THB 1,500 per transfer.
+    windows:
+      - basis: HOURS
+        min_before: "24"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation up to 24 hours before pickup.
+      - basis: HOURS
+        max_before: "24"
+        max_inclusive: false
+        charge_type: FIXED
+        value: "1500"
+        currency: THB
+        unit: COMPONENT
+        source_clause: "Cancellations within 24 hours of pickup: THB 1,500 per transfer."
+
+  - supplier_id: SUP-302
+    name: Lion City Airport Limo
+    type: transfer
+    contract_currency: SGD
+    confidence: CLEAR
+    source_text: Free cancellation until 12 hours before pickup. No refund thereafter.
+    windows:
+      - basis: HOURS
+        min_before: "12"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation until 12 hours before pickup.
+      - basis: HOURS
+        max_before: "12"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: No refund thereafter.
+
+  - supplier_id: SUP-303
+    name: Bali Island Drivers
+    type: transfer
+    contract_currency: USD
+    confidence: CLEAR
+    source_text: >-
+      No charge if cancelled at least 1 day before the transfer date.
+      Same-day cancellations are charged in full.
+    windows:
+      - basis: CALENDAR_DAYS
+        min_before: "1"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: No charge if cancelled at least 1 day before the transfer date.
+      - basis: CALENDAR_DAYS
+        max_before: "1"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Same-day cancellations are charged in full.
+
+  - supplier_id: SUP-304
+    name: EuroShuttle Transfers
+    type: transfer
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: "Free cancellation up to 48 hours before pickup; 100% charge thereafter."
+    windows:
+      - basis: HOURS
+        min_before: "48"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation up to 48 hours before pickup
+      - basis: HOURS
+        max_before: "48"
+        max_inclusive: false
+        charge_type: PERCENT
+        value: "100"
+        source_clause: 100% charge thereafter.
+
+  # --------------------------------------------------------------- flights ---
+
+  - supplier_id: SUP-401
+    name: Thai AirAsia (Saver fare)
+    type: flight
+    contract_currency: THB
+    confidence: CLEAR
+    source_text: Saver fares are non-refundable. No refunds for cancellation or no-show.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Saver fares are non-refundable. No refunds for cancellation or no-show.
+
+  - supplier_id: SUP-402
+    name: Singapore Airlines (Lite fare)
+    type: flight
+    contract_currency: SGD
+    confidence: CLEAR
+    source_text: >-
+      Cancellation before departure: SGD 200 per passenger. No refund after
+      departure or for no-show.
+    windows:
+      - basis: BEFORE_DEPARTURE
+        charge_type: FIXED
+        value: "200"
+        currency: SGD
+        unit: PASSENGER
+        source_clause: "Cancellation before departure: SGD 200 per passenger."
+
+  - supplier_id: SUP-403
+    name: Emirates (Saver fare)
+    type: flight
+    contract_currency: INR
+    confidence: CLEAR
+    source_text: >-
+      Refundable before departure subject to a cancellation fee of USD 150 per
+      passenger. No refund for no-show.
+    windows:
+      # Fee currency is USD even though the contract is priced in INR.
+      - basis: BEFORE_DEPARTURE
+        charge_type: FIXED
+        value: "150"
+        currency: USD
+        unit: PASSENGER
+        source_clause: Refundable before departure subject to a cancellation fee of USD 150 per passenger.
+
+  - supplier_id: SUP-404
+    name: Lufthansa (Flex fare)
+    type: flight
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: >-
+      Fully refundable if cancelled more than 24 hours before departure.
+      Within 24 hours of departure: EUR 120 per passenger. No refund after departure.
+    windows:
+      - basis: HOURS
+        min_before: "24"
+        min_inclusive: false
+        charge_type: NONE
+        source_clause: Fully refundable if cancelled more than 24 hours before departure.
+      - basis: HOURS
+        max_before: "24"
+        max_inclusive: true
+        charge_type: FIXED
+        value: "120"
+        currency: EUR
+        unit: PASSENGER
+        source_clause: "Within 24 hours of departure: EUR 120 per passenger."
+
+  - supplier_id: SUP-405
+    name: IndiGo (Flexi fare)
+    type: flight
+    contract_currency: INR
+    confidence: CLEAR
+    source_text: >-
+      Free cancellation up to 72 hours before departure. Within 72 hours:
+      INR 3,500 per passenger. No refund after departure.
+    windows:
+      - basis: HOURS
+        min_before: "72"
+        min_inclusive: true
+        charge_type: NONE
+        source_clause: Free cancellation up to 72 hours before departure.
+      - basis: HOURS
+        max_before: "72"
+        max_inclusive: false
+        charge_type: FIXED
+        value: "3500"
+        currency: INR
+        unit: PASSENGER
+        source_clause: "Within 72 hours: INR 3,500 per passenger."
+
+  - supplier_id: SUP-406
+    name: Air India Express (Value fare)
+    type: flight
+    contract_currency: INR
+    confidence: CLEAR
+    source_text: Value fares are non-refundable.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Value fares are non-refundable.
+
+  - supplier_id: SUP-407
+    name: KLM (Standard fare)
+    type: flight
+    contract_currency: EUR
+    confidence: CLEAR
+    source_text: >-
+      Refundable before departure with a cancellation fee of EUR 75 per passenger.
+      No refund after departure.
+    windows:
+      - basis: BEFORE_DEPARTURE
+        charge_type: FIXED
+        value: "75"
+        currency: EUR
+        unit: PASSENGER
+        source_clause: Refundable before departure with a cancellation fee of EUR 75 per passenger.
+
+  # ---------------------------------------------------------- visa + insur ---
+
+  - supplier_id: SUP-501
+    name: VisaEase Services
+    type: visa
+    contract_currency: INR
+    confidence: CLEAR
+    assumed_issued: true
+    source_text: Visa fees and service charges are non-refundable once the application is submitted.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Visa fees and service charges are non-refundable once the application is submitted.
+
+  - supplier_id: SUP-601
+    name: TravelSure Insurance
+    type: insurance
+    contract_currency: INR
+    confidence: CLEAR
+    assumed_issued: true
+    source_text: Policy premium is non-refundable once the policy is issued.
+    windows:
+      - basis: ANYTIME
+        charge_type: PERCENT
+        value: "100"
+        source_clause: Policy premium is non-refundable once the policy is issued.

@@ -1,0 +1,22 @@
+# City -> IANA time zone. A flight's city is its departure city.
+# Source: assignment brief. Keep this list in sync with components.csv `city`.
+version: 1
+default_tz: Asia/Kolkata          # used only for the request clock (requested_at_ist)
+request_tz: Asia/Kolkata          # cancellation_requests.requested_at_ist is IST
+
+cities:
+  Delhi: Asia/Kolkata
+  Mumbai: Asia/Kolkata
+  Bengaluru: Asia/Kolkata
+  Chennai: Asia/Kolkata
+  Bangkok: Asia/Bangkok
+  Phuket: Asia/Bangkok
+  Krabi: Asia/Bangkok
+  Singapore: Asia/Singapore
+  Ubud: Asia/Makassar
+  Seminyak: Asia/Makassar
+  Denpasar: Asia/Makassar
+  Paris: Europe/Paris
+  Interlaken: Europe/Zurich
+  Zurich: Europe/Zurich
+  Amsterdam: Europe/Amsterdam
