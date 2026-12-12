@@ -18,3 +18,9 @@ base = "light"
 # Show errors in the page rather than only in the terminal, so an agent can
 # report what went wrong.
 showErrorDetails = true
+
+# No Deploy button and no developer menu. This is an internal desk tool that
+# reads a confidential data pack; there is nothing here to deploy, and the
+# button only invites someone to try. "minimal" also reclaims the strip of
+# space the toolbar was holding at the top of every page.
+toolbarMode = "minimal"

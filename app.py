@@ -34,6 +34,57 @@ st.set_page_config(
     layout="wide",
 )
 
+# Streamlit's defaults are tuned for a reading-width article, not for a desk
+# tool with fifteen-column tables. Out of the box there is a deep band of air
+# above the first heading and another gap under every heading, which pushes
+# the figures an agent came to read below the fold. These are the smallest
+# values that still keep the sections visually apart.
+#
+# Selectors are doubled up (class and data-testid) because Streamlit has
+# renamed these containers before and will again. If an upgrade makes this
+# stylesheet a no-op the app still works, it is just roomier.
+COMPACT_LAYOUT = """
+<style>
+  /* The band above the first element on every page. */
+  .stMainBlockContainer,
+  [data-testid="stMainBlockContainer"] {
+      padding-top: 2.75rem !important;
+      padding-bottom: 3rem !important;
+  }
+
+  /* The gap a heading leaves under itself, before its caption or its table. */
+  [data-testid="stHeading"] h1,
+  [data-testid="stHeading"] h2,
+  [data-testid="stHeading"] h3 {
+      padding-top: 0 !important;
+      padding-bottom: 0.2rem !important;
+      margin-bottom: 0 !important;
+  }
+
+  /* A caption sits with the heading it explains, not adrift below it. */
+  [data-testid="stHeading"] + [data-testid="stCaptionContainer"] {
+      margin-top: -0.35rem !important;
+  }
+
+  /* st.divider is a rule between sections, not a chapter break. */
+  [data-testid="stMainBlockContainer"] hr {
+      margin-top: 1.1rem !important;
+      margin-bottom: 1.1rem !important;
+  }
+
+  /* The toolbar strip is empty now that the deploy button is gone. */
+  [data-testid="stAppHeader"],
+  [data-testid="stHeader"] {
+      height: 2.5rem !important;
+      background: transparent !important;
+  }
+
+  /* Metric rows and filter rows read as one band, not three. */
+  [data-testid="stMetric"] { padding: 0.35rem 0 !important; }
+</style>
+"""
+st.markdown(COMPACT_LAYOUT, unsafe_allow_html=True)
+
 STATUS_BADGE = {
     Status.READY: ("🟢", "Ready"),
     Status.NEEDS_REVIEW: ("🟡", "Needs review"),
