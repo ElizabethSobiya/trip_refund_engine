@@ -222,7 +222,7 @@ def with_fee_waived(quote: Quote) -> Quote:
         pyt_fee=ZERO,
     )
     note = TraceStep(
-        step="goodwill adjustment",
+        step="Goodwill adjustment",
         detail=(
             f"A human accepted the fee waiver, so the Pickyourtrail fee of "
             f"{waived} has been removed. Supplier charges are unchanged - they "

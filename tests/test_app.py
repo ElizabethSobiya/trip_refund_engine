@@ -47,7 +47,7 @@ class TestAppStarts:
             c.value for c in app.sidebar.caption
         )
         assert "Fee slabs" in sidebar_text
-        assert "Cap fee at refundable" in sidebar_text
+        assert "Cap fee at the refundable amount" in sidebar_text
         # read-only: no inputs in the sidebar other than page navigation
         assert len(app.sidebar.selectbox) == 0
         assert len(app.sidebar.toggle) == 0
@@ -236,3 +236,113 @@ class TestDataNotesPage:
         assert "No errors" in successes
         headings = " ".join(s.value for s in app.subheader)
         assert "warning(s)" in headings
+
+
+class TestWording:
+    """Two house rules for anything on screen.
+
+    No em or en dashes: they read as a shrug where the sentence should say
+    what it means, and they are indistinguishable from a minus sign next to a
+    rupee figure. And every label, heading and table cell the app writes
+    starts with a capital, so a column of them scans as a list rather than as
+    a sentence fragment.
+
+    Customer-supplied text is exempt from the capital rule: a cancellation
+    reason is data, and the app quotes it as it was typed.
+    """
+
+    DASHES = ("\u2014", "\u2013")
+    PAGES = ("Queue", "Case", "Policies", "Data notes")
+    # Data notes renders its findings as prose, not tables.
+    PAGES_WITH_TABLES = ("Queue", "Case", "Policies")
+
+    @staticmethod
+    def _rendered_text(app) -> list[str]:
+        out: list[str] = []
+        for root in (app, app.sidebar):
+            for kind in (
+                "markdown", "caption", "header", "subheader", "title",
+                "info", "warning", "error", "success", "code", "text",
+            ):
+                out += [e.value for e in getattr(root, kind, [])]
+            for metric in getattr(root, "metric", []):
+                out += [metric.label, str(metric.value)]
+        for frame in app.dataframe:
+            out += [str(c) for c in frame.value.columns]
+            out += [str(v) for v in frame.value.to_numpy().ravel()]
+        return [t for t in out if t]
+
+    @staticmethod
+    def _table_columns(app) -> list[str]:
+        return [str(c) for frame in app.dataframe for c in frame.value.columns]
+
+    def test_the_source_has_no_em_dashes(self):
+        for name in ("app.py", "run_all.py"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for dash in self.DASHES:
+                assert dash not in text, f"{name} still contains {dash!r}"
+        for folder in ("engine", "judgement"):
+            for path in sorted((ROOT / folder).glob("*.py")):
+                text = path.read_text(encoding="utf-8")
+                for dash in self.DASHES:
+                    assert dash not in text, f"{path.name} still contains {dash!r}"
+
+    @pytest.mark.parametrize("page", PAGES)
+    def test_no_page_renders_an_em_dash(self, page):
+        app = _app().run()
+        app.sidebar.radio[0].set_value(page).run()
+        assert not app.exception
+        offenders = [
+            t for t in self._rendered_text(app)
+            if any(dash in t for dash in self.DASHES)
+        ]
+        assert not offenders, offenders
+
+    @pytest.mark.parametrize("page", PAGES_WITH_TABLES)
+    def test_every_table_column_starts_with_a_capital(self, page):
+        app = _app().run()
+        app.sidebar.radio[0].set_value(page).run()
+        assert not app.exception
+        columns = self._table_columns(app)
+        assert columns, f"{page} rendered no tables"
+        lowercase = [c for c in columns if c[:1].islower()]
+        assert not lowercase, lowercase
+
+    def test_the_case_page_tables_start_every_cell_with_a_capital(self, request_labels):
+        """The cells the app writes itself, as opposed to the data it quotes."""
+        label = next(l for l in request_labels if l.startswith("CR-9014"))
+        app = _app().run()
+        app.sidebar.radio[0].set_value("Case").run()
+        app.selectbox[0].set_value(label).run()
+        assert not app.exception
+
+        written_by_the_app = {
+            "Window applied", "What the supplier charges", "State",
+            "Charge to the customer", "Exchange rate used",
+            "Charge in supplier currency", "When",
+        }
+        offenders = []
+        for frame in app.dataframe:
+            for column in frame.value.columns:
+                if str(column) not in written_by_the_app:
+                    continue
+                for value in frame.value[column]:
+                    if str(value)[:1].islower():
+                        offenders.append((str(column), str(value)))
+        assert not offenders, offenders
+
+    def test_no_placeholder_is_a_bare_dash(self, request_labels):
+        """An empty cell says which kind of empty it is."""
+        label = next(l for l in request_labels if l.startswith("CR-9010"))
+        app = _app().run()
+        app.sidebar.radio[0].set_value("Case").run()
+        app.selectbox[0].set_value(label).run()
+        assert not app.exception
+        cells = {
+            str(v)
+            for frame in app.dataframe
+            for v in frame.value.to_numpy().ravel()
+        }
+        assert "-" not in cells
+        assert not cells & set(self.DASHES)
+        assert "N/A" in cells

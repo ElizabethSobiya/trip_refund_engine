@@ -27,7 +27,6 @@ from engine.money import fmt_amount, fmt_inr
 from engine.quote import default_processed_at, quote_all
 from engine.repository import CsvRepository
 from judgement.goodwill import judge_quote, with_fee_waived
-from run_all import one_line_summary
 
 st.set_page_config(
     page_title="PYT cancellation refunds",
@@ -43,10 +42,43 @@ STATUS_BADGE = {
 }
 
 CONFIDENCE_BADGE = {
-    Confidence.CLEAR: "🟢 clear",
-    Confidence.VAGUE: "🟡 vague",
-    Confidence.MISSING: "🔴 missing",
+    Confidence.CLEAR: "🟢 Clear",
+    Confidence.VAGUE: "🟡 Vague",
+    Confidence.MISSING: "🔴 Missing",
 }
+
+# What to show where there is no value. Three cases, kept apart on purpose:
+# a field that does not apply to this row, an amount nobody could work out,
+# and an empty list.
+NOT_APPLICABLE = "N/A"
+UNKNOWN = "Not determined"
+NONE_AT_ALL = "None"
+
+
+def cap(text: str | None, blank: str = NOT_APPLICABLE) -> str:
+    """First letter upper case, for engine strings that read mid-sentence there.
+
+    The engine writes window descriptions to sit inside a sentence ("Lufthansa
+    charge nothing more than 24 hours before"), so they start lower case. On
+    screen the same string is a table cell of its own and starts with a capital.
+    """
+    if not text:
+        return blank
+    return text[0].upper() + text[1:]
+
+
+def pretty(value: str) -> str:
+    """A stored value as a reader sees it: change_of_plans -> Change of plans."""
+    return cap(value.replace("_", " "))
+
+
+def inr(amount) -> str:
+    """Rupees for the screen. An amount we could not work out says so."""
+    return fmt_inr(amount, blank=UNKNOWN)
+
+
+def yes_no(value: bool) -> str:
+    return "Yes" if value else "No"
 
 
 # --------------------------------------------------------------------------- #
@@ -77,7 +109,7 @@ def status_badge(status: Status) -> str:
 
 def flag_chips(flags, inline: bool = True) -> str:
     if not flags:
-        return "—"
+        return NONE_AT_ALL
     return "  ".join(f"`{f.value}`" for f in flags) if inline else ""
 
 
@@ -117,9 +149,9 @@ def timeline(component, policy) -> None:
         applies = window.source_clause == component.source_clause
         rows.append(
             {
-                "": "➤" if applies else "",
-                "Window": window.describe_window(),
-                "Charge": window.describe_charge(),
+                "Applies": "➤" if applies else "",
+                "When": cap(window.describe_window()),
+                "What the supplier charges": cap(window.describe_charge()),
             }
         )
     st.dataframe(rows, hide_index=True, use_container_width=True)
@@ -130,7 +162,8 @@ def timeline(component, policy) -> None:
         f"This request sits at {marker}. "
         f"{policy.supplier_id}'s deadlines are at {deadline_text} before the service. "
         + (
-            "The request is within two hours of a deadline — worth checking the clock."
+            "It sits within two hours of a deadline, so check the clock before "
+            "quoting anything."
             if Flag.NEAR_BOUNDARY in component.flags
             else ""
         )
@@ -141,41 +174,52 @@ def component_table(result: Quote) -> None:
     rows = []
     for component in result.components:
         if component.cancelled:
-            state = "cancelled"
+            state = "Cancelled"
         elif component.already_used:
-            state = "already used"
+            state = "Already used"
         elif Flag.OVERLAPPING_REQUEST in component.flags:
-            state = "cancelled earlier"
+            state = "Cancelled by an earlier request"
         else:
-            state = "kept"
+            state = "Kept"
         rows.append(
             {
-                "Component": component.component_id.rsplit("-", 1)[-1],
-                "What": component.description,
+                "Line": component.component_id.rsplit("-", 1)[-1],
+                "Description": component.description,
                 "Supplier": f"{component.supplier_id} {component.supplier_name}",
-                "Service (local)": component.service_local.strftime("%d %b %Y %H:%M"),
-                "Zone": component.timezone.split("/")[-1],
+                "Service starts (local)": component.service_local.strftime(
+                    "%d %b %Y %H:%M"
+                ),
+                "Time zone": component.timezone.split("/")[-1],
                 "Hours before": (
-                    f"{component.hours_before:.1f}" if component.cancelled else "—"
+                    f"{component.hours_before:.1f}"
+                    if component.cancelled
+                    else NOT_APPLICABLE
                 ),
-                "Days before": component.days_before if component.cancelled else "—",
-                "Window applied": component.window_description or "—",
-                "Rule": component.window_charge_description or "—",
-                "Supplier ccy": (
-                    fmt_amount(component.raw_charge_supplier_ccy, component.raw_charge_currency or "")
+                "Days before": (
+                    component.days_before if component.cancelled else NOT_APPLICABLE
+                ),
+                "Window applied": cap(component.window_description),
+                "What the supplier charges": cap(
+                    component.window_charge_description
+                ),
+                "Charge in supplier currency": (
+                    fmt_amount(
+                        component.raw_charge_supplier_ccy,
+                        component.raw_charge_currency or "",
+                    )
                     if component.raw_charge_supplier_ccy is not None
-                    else "—"
+                    else NOT_APPLICABLE
                 ),
-                "FX": (
+                "Exchange rate used": (
                     f"{component.fx_rate} on {component.fx_date_used:%d %b}"
                     if component.fx_rate is not None and component.fx_date_used
-                    else "—"
+                    else NOT_APPLICABLE
                 ),
-                "Price paid": fmt_inr(component.sell_price_inr),
-                "Charge (INR)": (
-                    fmt_inr(component.customer_charge_inr)
+                "Price paid": inr(component.sell_price_inr),
+                "Charge to the customer": (
+                    inr(component.customer_charge_inr)
                     if component.cancelled
-                    else "—"
+                    else NOT_APPLICABLE
                 ),
                 "State": state,
             }
@@ -190,17 +234,17 @@ def options_side_by_side(result: Quote, label: str = "") -> None:
     with left:
         st.markdown(f"##### Cash refund{suffix}")
         if result.cash.balance_due > 0:
-            st.metric("Customer owes us", fmt_inr(result.cash.balance_due))
+            st.metric("Customer owes us", inr(result.cash.balance_due))
         else:
-            st.metric("Refund to the customer", fmt_inr(result.cash.refund))
-        st.caption(f"Pickyourtrail fee charged: {fmt_inr(result.cash.pyt_fee)}")
+            st.metric("Refund to the customer", inr(result.cash.refund))
+        st.caption(f"Pickyourtrail fee charged: {inr(result.cash.pyt_fee)}")
 
     with middle:
         st.markdown(f"##### Credit note{suffix}")
         if result.credit.balance_due > 0:
-            st.metric("Customer owes us", fmt_inr(result.credit.balance_due))
+            st.metric("Customer owes us", inr(result.credit.balance_due))
         else:
-            st.metric("Credit note value", fmt_inr(result.credit.refund))
+            st.metric("Credit note value", inr(result.credit.refund))
         st.caption(
             f"Fee waived. Valid until {result.credit_note_expiry:%d %B %Y}."
         )
@@ -210,9 +254,9 @@ def options_side_by_side(result: Quote, label: str = "") -> None:
         difference = result.credit.refund - result.cash.refund
         if result.cash.balance_due > 0 or result.credit.balance_due > 0:
             difference = result.cash.balance_due - result.credit.balance_due
-            st.metric("Less owed on a credit note", fmt_inr(difference))
+            st.metric("Less owed on a credit note", inr(difference))
         else:
-            st.metric("Credit note is worth more by", fmt_inr(difference))
+            st.metric("Credit note is worth more by", inr(difference))
         st.caption("The difference is exactly the Pickyourtrail fee.")
 
 
@@ -236,7 +280,9 @@ def page_queue(quotes, judgements) -> None:
     with filters[1]:
         chosen_flags = st.multiselect("Flags", all_flags, default=[])
     with filters[2]:
-        search = st.text_input("Search", placeholder="request, booking or customer")
+        search = st.text_input(
+            "Search", placeholder="Request, booking or customer"
+        )
 
     shown = []
     for result in quotes:
@@ -275,25 +321,25 @@ def page_queue(quotes, judgements) -> None:
                 "Customer": r.customer,
                 "Requested (IST)": r.requested_at_ist.strftime("%d %b %H:%M"),
                 "Reason": r.reason,
-                "Category": judgements[r.request_id].category.value,
-                "Cancelled": fmt_inr(r.cancelled_value),
-                "Charges": (
-                    fmt_inr(r.supplier_charges)
+                "Reason category": pretty(judgements[r.request_id].category.value),
+                "Value cancelled": inr(r.cancelled_value),
+                "Supplier charges": (
+                    inr(r.supplier_charges)
                     if r.supplier_charges is not None
-                    else f"{fmt_inr(r.charge_range.minimum)}+"
+                    else f"{inr(r.charge_range.minimum)}+"
                 ),
-                "Fee": fmt_inr(r.cash.pyt_fee),
-                "Cash": (
-                    f"owes {fmt_inr(r.cash.balance_due)}"
+                "Our fee": inr(r.cash.pyt_fee),
+                "Cash refund": (
+                    f"Owes {inr(r.cash.balance_due)}"
                     if r.cash.balance_due
-                    else fmt_inr(r.cash.refund)
+                    else inr(r.cash.refund)
                 ),
-                "Credit": (
-                    f"owes {fmt_inr(r.credit.balance_due)}"
+                "Credit note": (
+                    f"Owes {inr(r.credit.balance_due)}"
                     if r.credit.balance_due
-                    else fmt_inr(r.credit.refund)
+                    else inr(r.credit.refund)
                 ),
-                "Flags": " ".join(f.value for f in r.flags) or "—",
+                "Flags": " ".join(f.value for f in r.flags) or NONE_AT_ALL,
             }
             for r in shown
         ],
@@ -304,7 +350,7 @@ def page_queue(quotes, judgements) -> None:
 
     with st.expander("What the flags mean"):
         for flag in sorted({f for q in quotes for f in q.flags}, key=lambda f: f.value):
-            st.markdown(f"- **`{flag.value}`** — {FLAG_MEANINGS[flag]}")
+            st.markdown(f"- **`{flag.value}`**: {FLAG_MEANINGS[flag]}")
 
 
 def page_case(snapshot, settings, quotes, judgements) -> None:
@@ -323,24 +369,24 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
     # -- header ----------------------------------------------------------- #
     head = st.columns([2, 2, 2, 3])
     head[0].metric("Status", status_badge(result.status))
-    head[1].metric("Cancelled value", fmt_inr(result.cancelled_value))
+    head[1].metric("Cancelled value", inr(result.cancelled_value))
     head[2].metric(
         "Supplier charges",
-        fmt_inr(result.supplier_charges) if result.supplier_charges is not None else "—",
+        inr(result.supplier_charges),
     )
-    head[3].metric("Paid so far", fmt_inr(result.amount_paid))
+    head[3].metric("Paid so far", inr(result.amount_paid))
 
     if booking:
         st.caption(
             f"**{booking.customer}** · {booking.destination} · "
             f"{booking.travellers} traveller(s) · departs "
             f"{booking.departure_date:%d %b %Y}, returns {booking.return_date:%d %b %Y} · "
-            f"booking value {fmt_inr(booking.total_value_inr)}"
+            f"booking value {inr(booking.total_value_inr)}"
         )
     st.markdown(
-        f"> _{result.reason}_ — requested "
-        f"{result.requested_at_ist:%d %b %Y %H:%M} IST, processed "
-        f"{result.processed_at:%d %b %Y %H:%M} IST"
+        f"> _{result.reason}_  \n"
+        f"> Requested {result.requested_at_ist:%d %b %Y %H:%M} IST. "
+        f"Processed {result.processed_at:%d %b %Y %H:%M} IST."
     )
 
     if result.errors:
@@ -362,8 +408,8 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
     if result.charge_range is not None:
         st.warning(
             f"**One or more charges could not be determined.** The supplier total is "
-            f"somewhere between {fmt_inr(result.charge_range.minimum)} and "
-            f"{fmt_inr(result.charge_range.maximum)}, depending on "
+            f"somewhere between {inr(result.charge_range.minimum)} and "
+            f"{inr(result.charge_range.maximum)}, depending on "
             f"{', '.join(result.charge_range.unknown_component_ids)}. The figures below "
             f"use the {settings.unknown_charge_settlement} end of that range as a "
             f"working number. Do not quote them to the customer."
@@ -381,12 +427,13 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
             continue
         icon = "🧾" if component.cancelled else "⏳"
         charge = (
-            fmt_inr(component.customer_charge_inr)
+            inr(component.customer_charge_inr)
             if component.cancelled and component.customer_charge_inr is not None
-            else ("not determined" if component.cancelled else "not cancellable")
+            else (UNKNOWN if component.cancelled else "Cannot be cancelled")
         )
         with st.expander(
-            f"{icon} {component.component_id} — {component.description} — {charge}"
+            f"{icon} {component.component_id}: {component.description} "
+            f"({charge})"
         ):
             st.write(component.explanation)
             if component.source_clause:
@@ -407,8 +454,8 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
                 component.raw_charge_inr != component.customer_charge_inr
             ):
                 st.caption(
-                    f"Supplier asked for {fmt_inr(component.raw_charge_inr)}, capped at "
-                    f"the price paid, {fmt_inr(component.sell_price_inr)}."
+                    f"Supplier asked for {inr(component.raw_charge_inr)}, capped at "
+                    f"the price paid, {inr(component.sell_price_inr)}."
                 )
             policy = snapshot.policies.get(component.supplier_id)
             if policy and component.cancelled:
@@ -423,25 +470,25 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
     if result.cash.balance_due > 0 or result.credit.balance_due > 0:
         st.error(
             f"**Balance due.** Charges come to more than the money held on this "
-            f"booking, so the customer owes {fmt_inr(result.cash.balance_due)} rather "
-            f"than being refunded. Nothing is chased automatically — raise it with "
-            f"the customer."
+            f"booking, so the customer owes {inr(result.cash.balance_due)} rather "
+            f"than being refunded. Nothing is chased automatically, so raise it "
+            f"with the customer."
         )
 
     with st.expander("The ledger, step by step", expanded=False):
         for step in result.trace:
-            st.markdown(f"**{step.step}** — {step.detail}")
+            st.markdown(f"**{step.step}:** {step.detail}")
 
     st.divider()
 
     # -- goodwill --------------------------------------------------------- #
     st.subheader("Goodwill")
     st.caption(
-        f"Reason read as **{judgement.category.value}** "
+        f"Reason read as **{pretty(judgement.category.value)}** "
         f"(by {judgement.method}"
         + (f", on “{judgement.matched_phrase}”" if judgement.matched_phrase else "")
-        + "). Suggestions only — nothing is applied until you accept it, and supplier "
-        "charges are never waived."
+        + "). These are suggestions only. Nothing is applied until you accept it, "
+        "and supplier charges are never waived."
     )
 
     if not judgement.goodwill:
@@ -459,7 +506,7 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
             with columns[1]:
                 st.markdown(
                     f"**{suggestion.headline}**"
-                    + ("  ·  _needs documentation_" if suggestion.needs_proof else "")
+                    + ("  ·  _Needs documentation_" if suggestion.needs_proof else "")
                 )
                 st.caption(suggestion.detail)
             if accepted and suggestion.waives_pyt_fee:
@@ -468,10 +515,10 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
         if accepted_waiver:
             st.success(
                 "**Goodwill adjustment applied below.** The Pickyourtrail fee is "
-                "waived. Supplier charges are unchanged — they are not ours to waive. "
-                "These are not the policy figures."
+                "waived. Supplier charges are unchanged, because they are not ours "
+                "to waive. These are not the policy figures."
             )
-            options_side_by_side(with_fee_waived(result), label="after goodwill")
+            options_side_by_side(with_fee_waived(result), label="after goodwill applied")
 
     st.divider()
 
@@ -496,14 +543,14 @@ def page_case(snapshot, settings, quotes, judgements) -> None:
         if not result.flags:
             st.caption("No flags on this case.")
         for flag in result.flags:
-            st.markdown(f"- **`{flag.value}`** — {FLAG_MEANINGS[flag]}")
+            st.markdown(f"- **`{flag.value}`**: {FLAG_MEANINGS[flag]}")
 
 
 def page_policies(snapshot) -> None:
     st.header("Supplier policies")
     st.caption(
         f"{len(snapshot.policies)} suppliers. Each window is shown next to the clause "
-        "it was read from — nothing here is paraphrased."
+        "it was read from. Nothing here is paraphrased."
     )
 
     weak = [
@@ -533,8 +580,9 @@ def page_policies(snapshot) -> None:
             continue
 
         header = (
-            f"{CONFIDENCE_BADGE[policy.confidence]}  ·  {supplier_id} — {policy.name}"
-            f"  ·  {policy.type}  ·  {usage.get(supplier_id, 0)} component(s)"
+            f"{CONFIDENCE_BADGE[policy.confidence]}  ·  {supplier_id}  ·  "
+            f"{policy.name}  ·  {cap(policy.type)}  ·  "
+            f"{usage.get(supplier_id, 0)} component(s)"
         )
         with st.expander(header, expanded=policy.confidence is not Confidence.CLEAR):
             left, right = st.columns(2)
@@ -543,17 +591,20 @@ def page_policies(snapshot) -> None:
                 st.dataframe(
                     [
                         {
-                            "When": w.describe_window(),
-                            "Basis": w.basis.value,
-                            "Charge": w.describe_charge(),
-                            "Per": w.unit.value.lower(),
+                            "When": cap(w.describe_window()),
+                            "Measured in": pretty(w.basis.value),
+                            "What the supplier charges": cap(w.describe_charge()),
+                            "Charged per": pretty(w.unit.value),
                         }
                         for w in policy.windows
                     ],
                     hide_index=True,
                     use_container_width=True,
                 )
-                st.caption(f"Contract currency: {policy.contract_currency or '—'}")
+                st.caption(
+                    f"Contract currency: "
+                    f"{policy.contract_currency or NOT_APPLICABLE}"
+                )
             with right:
                 st.markdown("**As the supplier wrote it**")
                 if policy.source_text:
@@ -562,7 +613,9 @@ def page_policies(snapshot) -> None:
                     st.error("No policy was ever received from this supplier.")
                 st.markdown("**Clause behind each window**")
                 for w in policy.windows:
-                    st.caption(f"· {w.describe_window()} → _“{w.source_clause}”_")
+                    st.caption(
+                        f"· {cap(w.describe_window())} → _“{w.source_clause}”_"
+                    )
 
 
 def page_data_notes(snapshot) -> None:
@@ -581,7 +634,9 @@ def page_data_notes(snapshot) -> None:
         for finding in report.errors:
             st.markdown(f"- `{finding.code}` {finding.message} {list(finding.rows)}")
     else:
-        st.success("No errors — every policy, currency, city and request row checks out.")
+        st.success(
+            "No errors. Every policy, currency, city and request row checks out."
+        )
 
     st.subheader(f"{len(report.warnings)} warning(s)")
     grouped: dict[str, list] = {}
@@ -596,7 +651,9 @@ def page_data_notes(snapshot) -> None:
         "W5": "Part-paid bookings",
     }
     for code, findings in sorted(grouped.items()):
-        with st.expander(f"`{code}` {labels.get(code, '')} — {len(findings)}"):
+        with st.expander(
+            f"`{code}` {labels.get(code, '')} ({len(findings)})"
+        ):
             for finding in findings:
                 st.markdown(
                     f"- {finding.message}"
@@ -624,16 +681,16 @@ def sidebar(settings, processed_at, snapshot) -> str:
     st.sidebar.subheader("Active assumptions")
     st.sidebar.caption("Read-only here. These live in `config/settings.yaml`.")
     rows = [
-        ("Percentage charges taken on", settings.charge_basis.replace("_", " ")),
-        ("Cap charge at price paid", "yes" if settings.cap_charge_at_sell_price else "no"),
-        ("Fee slabs", settings.fee_slab_mode),
-        ("Cap fee at refundable", "yes" if settings.cap_fee_at_refundable else "no"),
+        ("Percentage charges taken on", pretty(settings.charge_basis)),
+        ("Cap charge at price paid", yes_no(settings.cap_charge_at_sell_price)),
+        ("Fee slabs", pretty(settings.fee_slab_mode)),
+        ("Cap fee at the refundable amount", yes_no(settings.cap_fee_at_refundable)),
         ("Credit note validity", f"{settings.credit_note_validity_months} months"),
         ("Near-boundary window", f"{settings.near_boundary_hours} hours"),
-        ("Undetermined charges settled", settings.unknown_charge_settlement),
-        ("Earlier refunds assumed as", settings.prior_refund_option),
-        ("Visa assumed submitted", "yes" if settings.assume_visa_submitted else "no"),
-        ("Insurance assumed issued", "yes" if settings.assume_insurance_issued else "no"),
+        ("Undetermined charges settled", pretty(settings.unknown_charge_settlement)),
+        ("Earlier refunds assumed as", pretty(settings.prior_refund_option)),
+        ("Visa assumed submitted", yes_no(settings.assume_visa_submitted)),
+        ("Insurance assumed issued", yes_no(settings.assume_insurance_issued)),
     ]
     for label, value in rows:
         st.sidebar.markdown(f"**{label}**  \n{value}")

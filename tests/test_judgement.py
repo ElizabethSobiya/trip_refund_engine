@@ -302,7 +302,7 @@ class TestAcceptingAFeeWaiver:
     def test_the_adjustment_is_labelled_in_the_trace(self, results):
         after = with_fee_waived(results["CR-9018"])
         last = after.trace[-1]
-        assert last.step == "goodwill adjustment"
+        assert last.step == "Goodwill adjustment"
         assert "not the policy outcome" in last.detail
         assert "not ours to waive" in last.detail
 

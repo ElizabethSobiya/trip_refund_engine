@@ -83,7 +83,7 @@ def quote(
         requested_ids = list(owned)
         trace.append(
             TraceStep(
-                step="1. read the request",
+                step="1. Read the request",
                 detail=f"Cancel ALL - every one of the {len(owned)} components on "
                 f"{booking.booking_id}.",
             )
@@ -102,7 +102,7 @@ def quote(
                 requested_ids.append(component_id)
         trace.append(
             TraceStep(
-                step="1. read the request",
+                step="1. Read the request",
                 detail="Cancel " + ", ".join(request.requested_component_ids),
             )
         )
@@ -115,7 +115,7 @@ def quote(
 
     trace.append(
         TraceStep(
-            step="2. fix the clock",
+            step="2. Fix the clock",
             detail=(
                 f"Requested {request.requested_at_ist:%d %b %Y %H:%M} IST "
                 f"({request_utc:%H:%M} UTC). Every deadline below is measured from "
@@ -184,7 +184,7 @@ def quote(
     if used_here:
         trace.append(
             TraceStep(
-                step="3. drop what cannot be cancelled",
+                step="3. Drop what cannot be cancelled",
                 detail=(
                     f"{len(used_here)} component(s) have already happened and stay on "
                     f"the booking: {', '.join(used_here)}."
@@ -194,7 +194,7 @@ def quote(
     if already_cancelled_here:
         trace.append(
             TraceStep(
-                step="3. drop what cannot be cancelled",
+                step="3. Drop what cannot be cancelled",
                 detail=(
                     f"{len(already_cancelled_here)} component(s) were already cancelled "
                     f"by an earlier request and are not charged twice: "
@@ -237,7 +237,7 @@ def quote(
 
     trace.append(
         TraceStep(
-            step="4. add up what is being cancelled",
+            step="4. Add up what is being cancelled",
             detail=(
                 f"{len(cancelled)} component(s) cancelled, worth "
                 f"{fmt_inr(cancelled_value)} at the price the customer paid. "
@@ -249,7 +249,7 @@ def quote(
     if unknown_ids:
         trace.append(
             TraceStep(
-                step="5. supplier charges",
+                step="5. Supplier charges",
                 detail=(
                     f"{fmt_inr(known_charges)} of charges are known. "
                     f"{len(unknown_ids)} component(s) cannot be determined "
@@ -264,7 +264,7 @@ def quote(
     else:
         trace.append(
             TraceStep(
-                step="5. supplier charges",
+                step="5. Supplier charges",
                 detail=f"Suppliers keep {fmt_inr(supplier_charges)} in total.",
                 value=str(supplier_charges),
             )
@@ -325,7 +325,7 @@ def quote(
 
     trace.append(
         TraceStep(
-            step="7. settle the ledger",
+            step="7. Settle the ledger",
             detail=(
                 f"Held {fmt_inr(workings['held'])} "
                 f"(paid {fmt_inr(amount_paid)} across {len(counted_payments)} payment(s)"
@@ -349,7 +349,7 @@ def quote(
     )
     trace.append(
         TraceStep(
-            step="8. the two options",
+            step="8. The two options",
             detail=(
                 f"Cash refund {fmt_inr(cash.refund)}"
                 + (f" with {fmt_inr(cash.balance_due)} still due" if cash.balance_due else "")
@@ -382,7 +382,7 @@ def quote(
         status = Status.NEEDS_REVIEW
         trace.append(
             TraceStep(
-                step="9. status",
+                step="9. Status",
                 detail="Nothing on this request can be cancelled, so there is nothing "
                 "to refund. Needs a human to reply to the customer.",
             )
@@ -468,7 +468,7 @@ def _invalid(
         assumptions=(),
         trace=(
             TraceStep(
-                step="1. read the request",
+                step="1. Read the request",
                 detail="The request could not be read against the booking data.",
             ),
         ),
@@ -494,7 +494,7 @@ def _duplicate(
     pointer = f" by {duplicate_of}" if duplicate_of else ""
     trace.append(
         TraceStep(
-            step="3. duplicate check",
+            step="3. Duplicate check",
             detail=(
                 f"All {len(already)} component(s) in this request were already "
                 f"cancelled{pointer}. Nothing further is charged and nothing further "
