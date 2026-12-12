@@ -343,6 +343,20 @@ def print_summary(results: list[Quote], judgements: dict) -> None:
 # entry point
 # --------------------------------------------------------------------------- #
 
+def _display_path(path: Path) -> str:
+    """How to show an output path in the summary.
+
+    Relative to the repository when it sits inside it, because that is the
+    short, readable form for the default `results/` directory. Otherwise as
+    given: `--out` accepts a relative path or somewhere outside the repo
+    entirely, and `Path.relative_to` raises for both of those.
+    """
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -418,8 +432,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.quiet:
         print_summary(results, judgements)
         print()
-        print(f"Wrote {csv_path.relative_to(ROOT)} ({len(results)} rows)")
-        print(f"Wrote {traces_path.relative_to(ROOT)}")
+        print(f"Wrote {_display_path(csv_path)} ({len(results)} rows)")
+        print(f"Wrote {_display_path(traces_path)}")
 
     return 0
 
