@@ -6,6 +6,13 @@ data/*
 # Derived from the confidential pack, so equally not for publication.
 results/
 
+# Transcribed from the pack, or written about it in detail. These three ship in
+# the private bundle with the submission, not here. policies.yaml quotes every
+# supplier clause verbatim; the two notes carry booking rows and figures.
+config/policies.yaml
+ASSUMPTIONS.md
+APPROACH.md
+
 .venv/
 __pycache__/
 *.pyc

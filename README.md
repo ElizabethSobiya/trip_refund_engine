@@ -11,9 +11,10 @@ asks "why only that much?". Everything below serves those two things.
 
 ## Setup
 
-The data pack is confidential and is **not** in this repository. Copy the eight
-files from `PYT_FDE_data_pack.zip` into `data/` first — see
-[`data/README.md`](data/README.md).
+The data pack is confidential, and so is everything transcribed from it, so
+neither is in this repository. The private bundle sent with the submission
+carries the pieces this repository leaves out. See
+[`data/README.md`](data/README.md) for where each one goes.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -25,7 +26,7 @@ Python 3.11 or newer. The app opens on <http://localhost:8501>.
 ### Run the tests
 
 ```bash
-pytest                 # 417 tests, about 10 seconds
+pytest                 # 435 tests, about 12 seconds
 pytest -m "not slow"   # same thing; nothing is marked slow
 pytest tests/test_worked_examples.py -v   # just the five hand-calculated cases
 ```
@@ -60,27 +61,29 @@ non-zero on any mismatch. The same check runs inside `pytest`
 ## Where the settings live
 
 All assumption switches are in [`config/settings.yaml`](config/settings.yaml),
-one per behaviour, each commented with the assumption ID that documents it in
-[`ASSUMPTIONS.md`](ASSUMPTIONS.md). The app's sidebar shows the active values
-read-only and says where they live.
+one per behaviour, each commented with the assumption ID that documents it in `ASSUMPTIONS.md`,
+which travels with the private bundle. The app's sidebar shows the active
+values read-only and says where they live.
 
 The ones most likely to be argued about:
 
 | Setting | Default | What flipping it does |
 |---|---|---|
 | `charge_basis` | `sell_price` | Takes percentage charges on our cost price instead of what the customer paid |
-| `cap_fee_at_refundable` | `true` | Off, the Pickyourtrail fee can push a customer into owing us money (reproduces worked example 4's −694) |
+| `cap_fee_at_refundable` | `true` | Off, the Pickyourtrail fee can push a customer into owing us money, which is what one of the hand-worked cases does |
 | `fee_slab_mode` | `flat` | `banded` charges each slab on its own slice of value and removes the cliff at ₹1 lakh |
 | `unknown_charge_settlement` | `conservative` | `optimistic` settles an undetermined charge at zero rather than at the full price |
 | `cap_charge_at_sell_price` | `true` | Off, a supplier charge may exceed what the customer paid for that component |
 
 The other config files:
 
-- [`config/policies.yaml`](config/policies.yaml) — all 31 supplier policies as
-  structured time windows. Every window carries the clause it came from,
-  verbatim. A test asserts each clause is a real substring of
-  `data/supplier_policies.md`, so the registry cannot drift into paraphrase.
-- [`config/timezones.yaml`](config/timezones.yaml) — city to IANA zone.
+- `config/policies.yaml`: every supplier policy as structured time windows.
+  Each window carries the supplier's own clause, so this file quotes the
+  confidential policy document throughout and is not in this repository. It
+  comes with the private bundle. A test asserts each clause is a real
+  substring of `data/supplier_policies.md`, so the registry cannot drift into
+  paraphrase.
+- [`config/timezones.yaml`](config/timezones.yaml): city to IANA zone.
 
 ---
 
@@ -135,22 +138,24 @@ what enforces this all the way up to the settlement.
 **Hours and days are different measurements.** `hours_before` is elapsed real
 time in UTC. `days_before` is a calendar date difference taken in the service
 city, because "3 days before check-in" is something a hotel reads off a
-calendar. CR-9020's boat tour is 23 real hours away while the wall clock
-suggests 24.5 — which flips a free cancellation into a 100% charge.
+calendar. One boat tour in the pack is 23 real hours away while the wall clock
+suggests 24.5, and that flips a free cancellation into a 100% charge.
 
-**Rounding is half-even, and that was derived, not chosen.** Worked example 5
-recorded a fee of 1,992.50 as 1,992; worked example 4 recorded 693.50 as 694.
-Half-up explains the second but not the first, half-down the first but not the
-second. Only `ROUND_HALF_EVEN` explains both.
+**Rounding is half-even, and that was derived, not chosen.** Two of the
+hand-worked cases round a half-rupee fee in opposite directions. Half-up
+explains one and not the other, half-down the reverse. Only `ROUND_HALF_EVEN`
+explains both, so the data chose the mode rather than I did.
 
 ---
 
 ## Documentation
 
-- [`ASSUMPTIONS.md`](ASSUMPTIONS.md) — every assumption with its ID, the rule,
-  why, the evidence, and the setting that controls it. Also the data findings
-  list with row IDs.
-- [`APPROACH.md`](APPROACH.md) — the write-up.
+Both of these quote the data pack throughout, so they are not in this
+repository and travel with the private bundle instead.
+
+- `ASSUMPTIONS.md`: every assumption with its ID, the rule, why, the evidence,
+  and the setting that controls it. Also the data findings list with row IDs.
+- `APPROACH.md`: the approach note.
 
 ## What the engine will not do
 
